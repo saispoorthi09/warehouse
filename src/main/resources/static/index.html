@@ -1,0 +1,279 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Warehouse | Enterprise Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; overflow-x: hidden; }
+        .slot-card { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .warehouse-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 12px;
+        }
+        .priority-high { border-left: 4px solid #ef4444; }
+        .priority-med { border-left: 4px solid #f59e0b; }
+        .priority-low { border-left: 4px solid #10b981; }
+        
+        input[type="range"] { accent-color: #4f46e5; }
+    </style>
+</head>
+<body class="p-6 md:p-10">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+            <div>
+                <h1 class="text-4xl font-800 text-slate-900 tracking-tight">SmartWarehouse <span class="text-indigo-600">Enterprise</span></h1>
+                <p class="text-slate-500 font-medium">Real-time Java Logic Integration</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-3">
+                <div class="h-3 w-3 bg-emerald-500 rounded-full animate-pulse"></div>
+                <span class="text-xs font-bold text-slate-600 uppercase tracking-widest">Backend Connected</span>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <!-- Left: Controls -->
+            <aside class="lg:col-span-4 space-y-6">
+                <div class="bg-white p-8 rounded-[2.5rem] shadow-xl shadow-slate-200/50 border border-white">
+                    <h2 class="text-xl font-bold mb-6 text-slate-800">Inventory Entry</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Product Name</label>
+                            <input type="text" id="itemName" placeholder="Lithium Pack" class="w-full px-4 py-3 rounded-xl bg-slate-50 border-none focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Quantity</label>
+                                <input type="number" id="itemSize" value="1" class="w-full px-4 py-3 rounded-xl bg-slate-50 border-none outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Unit</label>
+                                <select id="itemUnit" class="w-full px-4 py-3 rounded-xl bg-slate-50 border-none outline-none">
+                                    <option value="kg">kg</option>
+                                    <option value="units">units</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 flex justify-between">
+                                Demand Intensity <span id="demandVal" class="text-indigo-600">50%</span>
+                            </label>
+                            <input type="range" id="itemDemand" min="1" max="100" value="50" oninput="document.getElementById('demandVal').innerText=this.value+'%'" class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Expiry Date</label>
+                            <input type="date" id="itemExpiry" class="w-full px-4 py-3 rounded-xl bg-slate-50 border-none outline-none">
+                        </div>
+                        <button onclick="processAllocation()" class="w-full py-4 bg-indigo-600 text-white font-800 rounded-2xl shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition transform active:scale-95">
+                            Allocate optimal space
+                        </button>
+                    </div>
+                </div>
+
+                <div id="toast" class="hidden p-5 rounded-2xl font-bold text-xs uppercase tracking-widest border-2"></div>
+
+                <div class="bg-slate-900 text-white p-8 rounded-[2.5rem] shadow-2xl relative overflow-hidden">
+                    <p class="text-slate-400 text-[10px] font-black uppercase mb-4">Storage Utilization</p>
+                    <div class="text-5xl font-extrabold mb-4" id="occPercent">0%</div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="occBar" class="bg-indigo-500 h-full transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right: Warehouse Map -->
+            <main class="lg:col-span-8">
+                <div class="bg-white p-8 rounded-[3rem] shadow-sm border border-slate-100 min-h-[600px]">
+                    <div class="flex justify-between items-center mb-10">
+                        <h2 class="text-2xl font-800 text-slate-800">Live Inventory Map</h2>
+                        <div class="flex gap-4">
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-rose-500"></div><span class="text-[10px] font-bold text-slate-400 uppercase">High Priority</span></div>
+                            <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-emerald-500"></div><span class="text-[10px] font-bold text-slate-400 uppercase">Standard</span></div>
+                        </div>
+                    </div>
+                    <div id="warehouseGrid" class="warehouse-grid">
+                        <!-- Slots generated by JS -->
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // Setup configuration matching Java Backend
+        const API_URL = `${window.location.origin}/api/warehouse`;
+        const TOTAL_SLOTS = 20;
+        let warehouseState = Array.from({ length: TOTAL_SLOTS }, (_, i) => ({
+            id: `S-${101 + i}`,
+            occupied: false,
+            product: null,
+            zone: i < 5 ? "Priority" : (i >= 15 ? "Cold" : "General")
+        }));
+
+        /**
+         * Renders the warehouse grid based on local/fetched state
+         */
+        function renderGrid() {
+            const grid = document.getElementById('warehouseGrid');
+            grid.innerHTML = '';
+            let count = 0;
+
+            warehouseState.forEach((slot, index) => {
+                if(slot.occupied) count++;
+                const card = document.createElement('div');
+                
+                let cardClass = "bg-slate-50 border-slate-100 border-dashed";
+                let inner = `<span class="text-[9px] font-bold text-slate-300 uppercase">${slot.id}</span>`;
+                
+                if (slot.occupied && slot.product) {
+                    const p = slot.product.priority;
+                    let emoji = '📦';
+                    let borderClass = 'priority-low';
+                    
+                    if (p > 75) {
+                        cardClass = "bg-rose-50 border-rose-100 shadow-sm";
+                        emoji = '🚨';
+                        borderClass = 'priority-high';
+                    } else if (p > 40) {
+                        cardClass = "bg-amber-50 border-amber-100 shadow-sm";
+                        emoji = '⚡';
+                        borderClass = 'priority-med';
+                    } else {
+                        cardClass = "bg-emerald-50 border-emerald-100 shadow-sm";
+                    }
+
+                    inner = `
+                        <div class="flex justify-between w-full px-2 text-[8px] font-bold text-slate-400 mb-1">
+                            <span>${slot.id}</span>
+                            <span onclick="removeProduct(${index})" class="cursor-pointer hover:text-red-500">✕</span>
+                        </div>
+                        <span class="text-2xl mb-1">${emoji}</span>
+                        <span class="text-[10px] font-black uppercase text-slate-700 truncate w-full px-2">${slot.product.name}</span>
+                        <div class="text-[8px] font-bold text-slate-400 mt-1 uppercase">Prio: ${p}</div>
+                    `;
+                    cardClass += " " + borderClass;
+                }
+
+                card.className = `slot-card aspect-square rounded-3xl border-2 flex flex-col items-center justify-center p-3 text-center ${cardClass}`;
+                card.innerHTML = inner;
+                grid.appendChild(card);
+            });
+
+            const percent = Math.round((count / TOTAL_SLOTS) * 100);
+            document.getElementById('occPercent').innerText = percent + '%';
+            document.getElementById('occBar').style.width = percent + '%';
+        }
+
+        /**
+         * Logic Mirroring Java: PriorityCalculator & WarehouseManager
+         */
+        async function processAllocation() {
+            const formData = {
+                name: document.getElementById('itemName').value,
+                size: document.getElementById('itemSize').value,
+                unit: document.getElementById('itemUnit').value,
+                demand: document.getElementById('itemDemand').value,
+                expiryDate: document.getElementById('itemExpiry').value || null
+            };
+
+            if (!formData.name) return showToast("Product name required", "error");
+
+            // 1. Calculate Priority (The Java Logic)
+            let score = formData.demand * 0.6;
+            if (formData.expiryDate) {
+                const days = Math.ceil((new Date(formData.expiryDate) - new Date()) / (1000 * 60 * 60 * 24));
+                score += (days <= 3) ? 40 : (days < 10 ? 20 : 0);
+            }
+            formData.priority = Math.min(100, Math.round(score));
+
+            // 2. Find Slot (The Java Logic)
+            let start = 5, end = 15;
+            if (formData.priority > 75) { start = 0; end = 5; }
+            else if (formData.priority < 25) { start = 15; end = 20; }
+
+            let target = -1;
+            for(let i = start; i < end; i++) { if(!warehouseState[i].occupied) { target = i; break; } }
+            if(target === -1) target = warehouseState.findIndex(s => !s.occupied);
+
+            if (target !== -1) {
+                warehouseState[target].occupied = true;
+                warehouseState[target].product = formData;
+                renderGrid();
+                showToast(`Success: ${formData.name} placed in ${warehouseState[target].id}`, "success");
+                
+                // Attempt to notify actual Java Backend
+                try {
+                    await fetch(`${API_URL}/add`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(formData)
+                    });
+                } catch(e) { console.warn("Running in UI-only mode (Backend unreachable)"); }
+            } else {
+                showToast("No storage capacity remaining!", "error");
+            }
+        }
+
+        async function removeProduct(i) {
+      const slotId = warehouseState[i].id;
+
+      // Optimistic UI remove
+      warehouseState[i].occupied = false;
+      warehouseState[i].product = null;
+      renderGrid();
+
+      // Delete from backend (needs a DELETE endpoint)
+      try {
+        await fetch(`${API_URL}/slot/${slotId}`, { method: "DELETE" });
+        await loadFromBackend();
+        showToast(`Removed ${slotId}`, "success");
+      } catch (e) {
+        console.warn("Delete failed", e);
+        showToast("Delete API not available (will come back after refresh)", "error");
+      }
+    }
+
+    function showToast(msg, type) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.className = `p-5 rounded-2xl font-bold text-xs uppercase border-2 block ${type === 'success'
+        ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+        : 'bg-rose-50 text-rose-600 border-rose-100'}`;
+      setTimeout(() => t.className = 'hidden', 3000);
+    }
+
+async function loadFromBackend() {
+  const res = await fetch(`${API_URL}/slots`);
+  const slots = await res.json();
+
+  warehouseState = slots.map(s => ({
+    id: s.id,
+    occupied: s.occupied,
+    zone: s.zone,
+    product: s.currentProduct ? {
+      name: s.currentProduct.name,
+      size: s.currentProduct.size,
+      unit: s.currentProduct.unit,
+      demand: s.currentProduct.demand,
+      expiryDate: s.currentProduct.expiryDate,
+      priority: s.currentProduct.priority
+    } : null
+  }));
+
+  renderGrid();
+}
+
+window.onload = async () => {
+  try {
+    await loadFromBackend();
+  } catch (e) {
+    console.warn("Could not load slots", e);
+    renderGrid(); 
+  }
+};
+  </script>
+</body>
+</html>
